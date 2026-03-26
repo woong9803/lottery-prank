@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>특별 추첨</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #ffd700, #ff6b35);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 0.95rem;
+      color: #aaa;
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    /* 단계 가이드 */
+    .guide {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 50px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      color: #888;
+      transition: all 0.4s;
+    }
+
+    .step.active {
+      background: rgba(255, 215, 0, 0.15);
+      border-color: #ffd700;
+      color: #ffd700;
+    }
+
+    .step.done {
+      background: rgba(0, 200, 100, 0.15);
+      border-color: #00c864;
+      color: #00c864;
+    }
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .step.active .step-num { background: #ffd700; color: #000; }
+    .step.done .step-num { background: #00c864; color: #000; }
+
+    /* 추첨기 */
+    .machine-wrapper {
+      position: relative;
+      width: min(380px, calc(100vw - 40px));
+      height: min(380px, calc(100vw - 40px));
+    }
+
+    .machine {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 6px solid rgba(255,255,255,0.2);
+      background: radial-gradient(circle at 40% 35%, rgba(255,255,255,0.08), rgba(0,0,0,0.4));
+      position: relative;
+      overflow: hidden;
+      box-shadow:
+        0 0 60px rgba(255,215,0,0.1),
+        inset 0 0 60px rgba(0,0,0,0.5);
+    }
+
+    .machine::before {
+      content: '';
+      position: absolute;
+      top: 10px; left: 10px; right: 10px; bottom: 10px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.05);
+    }
+
+    .ball {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.1rem;
+      color: white;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+      cursor: default;
+      transform: translate(-50%, -50%);
+      box-shadow: inset -4px -4px 8px rgba(0,0,0,0.3), inset 2px 2px 6px rgba(255,255,255,0.3);
+      transition: transform 0.1s;
+      user-select: none;
+    }
+
+    .ball::after {
+      content: '';
+      position: absolute;
+      top: 8px; left: 10px;
+      width: 14px; height: 10px;
+      background: rgba(255,255,255,0.35);
+      border-radius: 50%;
+      transform: rotate(-30deg);
+    }
+
+    /* 뽑힌 공 */
+    .picked-slot {
+      position: absolute;
+      bottom: -90px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90px;
+      height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .picked-ball {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.4rem;
+      color: white;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+      cursor: pointer;
+      box-shadow:
+        inset -6px -6px 12px rgba(0,0,0,0.3),
+        inset 3px 3px 8px rgba(255,255,255,0.3),
+        0 0 30px rgba(255,215,0,0.5);
+      animation: pulseGlow 1.5s ease-in-out infinite;
+      position: relative;
+      transition: transform 0.2s;
+    }
+
+    .picked-ball::after {
+      content: '';
+      position: absolute;
+      top: 10px; left: 14px;
+      width: 18px; height: 14px;
+      background: rgba(255,255,255,0.35);
+      border-radius: 50%;
+      transform: rotate(-30deg);
+    }
+
+    .picked-ball:hover { transform: scale(1.08); }
+    .picked-ball:active { transform: scale(0.95); }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: inset -6px -6px 12px rgba(0,0,0,0.3), inset 3px 3px 8px rgba(255,255,255,0.3), 0 0 20px rgba(255,215,0,0.4); }
+      50% { box-shadow: inset -6px -6px 12px rgba(0,0,0,0.3), inset 3px 3px 8px rgba(255,255,255,0.3), 0 0 50px rgba(255,215,0,0.8); }
+    }
+
+    .click-hint {
+      position: absolute;
+      bottom: -110px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      color: #ffd700;
+      white-space: nowrap;
+      animation: bounce 1s ease-in-out infinite;
+      display: none;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(-4px); }
+    }
+
+    /* 컨트롤 버튼 */
+    .controls {
+      margin-top: 120px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    @media (max-width: 360px) {
+      .controls { margin-top: 100px; }
+      .btn { padding: 12px 22px; font-size: 0.9rem; }
+    }
+
+    .btn {
+      padding: 14px 32px;
+      border: none;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #ffd700, #ff6b35);
+      color: #000;
+      box-shadow: 0 4px 20px rgba(255,215,0,0.35);
+    }
+
+    .btn-start:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(255,215,0,0.5);
+    }
+
+    .btn-draw {
+      background: linear-gradient(135deg, #00c864, #00a0e9);
+      color: white;
+      box-shadow: 0 4px 20px rgba(0,200,100,0.3);
+    }
+
+    .btn-draw:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,200,100,0.5);
+    }
+
+    /* 결과 오버레이 */
+    .result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+
+    .result-overlay.show { display: flex; }
+
+    .confetti-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      top: -20px;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+    }
+
+    .result-card {
+      background: linear-gradient(135deg, #1a1a2e, #0f3460);
+      border: 2px solid #ffd700;
+      border-radius: 24px;
+      padding: clamp(28px, 6vw, 50px) clamp(24px, 8vw, 60px);
+      text-align: center;
+      box-shadow: 0 0 80px rgba(255,215,0,0.3);
+      animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 92vw;
+      width: 100%;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.3); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .result-emoji { font-size: clamp(2.5rem, 8vw, 4rem); margin-bottom: 16px; }
+
+    .result-title {
+      font-size: clamp(1.1rem, 4vw, 1.5rem);
+      color: #ffd700;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .result-message {
+      font-size: clamp(1.4rem, 5vw, 2rem);
+      font-weight: 900;
+      color: white;
+      line-height: 1.4;
+      margin-bottom: 28px;
+    }
+
+    .result-message span {
+      color: #ff6b35;
+      font-size: clamp(1.7rem, 6vw, 2.4rem);
+    }
+
+    .btn-close {
+      background: linear-gradient(135deg, #ffd700, #ff6b35);
+      color: #000;
+      padding: 12px 36px;
+      border: none;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .btn-close:hover { transform: scale(1.05); }
+
+    /* 반응형 */
+    @media (max-width: 420px) {
+      h1 { font-size: 1.6rem; }
+      .subtitle { font-size: 0.85rem; margin-bottom: 20px; }
+      .guide { gap: 8px; margin-bottom: 20px; }
+      .step { padding: 6px 12px; font-size: 0.78rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>특별 추첨 이벤트</h1>
+  <p class="subtitle">당신만을 위한 특별한 선물이 기다리고 있습니다</p>
+
+  <!-- 단계 가이드 -->
+  <div class="guide">
+    <div class="step active" id="step1">
+      <div class="step-num">1</div>
+      <span>시작하기 버튼 클릭</span>
+    </div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <span>공 뽑기 버튼 클릭</span>
+    </div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <span>뽑힌 공을 클릭하세요!</span>
+    </div>
+  </div>
+
+  <!-- 추첨기 -->
+  <div class="machine-wrapper">
+    <div class="machine" id="machine"></div>
+    <div class="picked-slot">
+      <div class="picked-ball" id="pickedBall" onclick="revealResult()"></div>
+    </div>
+    <div class="click-hint" id="clickHint">▲ 공을 클릭해보세요!</div>
+  </div>
+
+  <!-- 버튼 -->
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" onclick="startMachine()">🎰 시작하기</button>
+    <button class="btn btn-draw" id="btnDraw" onclick="drawBall()" disabled>🎱 공 뽑기</button>
+  </div>
+
+  <!-- 결과 오버레이 -->
+  <div class="result-overlay" id="resultOverlay">
+    <div class="confetti-container" id="confettiContainer"></div>
+    <div class="result-card">
+      <div class="result-emoji">🎉</div>
+      <div class="result-title">당첨을 축하합니다!</div>
+      <div class="result-message">
+        축하합니다!<br>
+        <span>5월 18일</span><br>
+        입대입니다! 🪖
+      </div>
+      <button class="btn-close" onclick="closeResult()">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = [
+      ['#e63946', '#c1121f'],
+      ['#f4a261', '#e76f51'],
+      ['#2a9d8f', '#1b7a6e'],
+      ['#457b9d', '#1d3557'],
+      ['#9c27b0', '#6a0080'],
+      ['#ff6b35', '#cc4400'],
+      ['#00c864', '#007a3d'],
+      ['#e91e63', '#a3004a'],
+      ['#795548', '#4e342e'],
+      ['#607d8b', '#37474f'],
+    ];
+
+    const NUM_BALLS = 10;
+    let balls = [];
+    let velocities = [];
+    let animFrame = null;
+    let isRunning = false;
+    let isDrawn = false;
+    let R = 28; // ball radius (dynamic)
+    let machineR = 0;
+    let cx = 0, cy = 0;
+
+    function init() {
+      const machine = document.getElementById('machine');
+      const rect = machine.getBoundingClientRect();
+      machineR = rect.width / 2 - 10;
+      cx = rect.width / 2;
+      cy = rect.height / 2;
+
+      // Scale ball size to machine: ~56px at 380px machine, smaller on mobile
+      const ballDiam = Math.max(36, Math.round(rect.width * 0.148));
+      R = ballDiam / 2;
+
+      machine.innerHTML = '';
+      balls = [];
+      velocities = [];
+
+      for (let i = 0; i < NUM_BALLS; i++) {
+        const color = COLORS[i % COLORS.length];
+        const angle = (i / NUM_BALLS) * Math.PI * 2;
+        const r = machineR * 0.5;
+        const x = cx + Math.cos(angle) * r;
+        const y = cy + Math.sin(angle) * r;
+
+        const el = document.createElement('div');
+        el.className = 'ball';
+        el.textContent = i + 1;
+        el.style.background = `radial-gradient(circle at 35% 35%, ${color[0]}, ${color[1]})`;
+        el.style.width = ballDiam + 'px';
+        el.style.height = ballDiam + 'px';
+        el.style.fontSize = Math.max(0.7, ballDiam / 50) + 'rem';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        machine.appendChild(el);
+
+        balls.push({ el, x, y, color });
+        velocities.push({
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 0.5) * 4,
+        });
+      }
+    }
+
+    function startMachine() {
+      if (isRunning) return;
+      isRunning = true;
+      isDrawn = false;
+
+      document.getElementById('btnStart').disabled = true;
+      document.getElementById('btnDraw').disabled = false;
+      document.getElementById('pickedBall').style.display = 'none';
+      document.getElementById('clickHint').style.display = 'none';
+
+      setStep(1, 'done');
+      setStep(2, 'active');
+      setStep(3, null);
+
+      init();
+      animate();
+    }
+
+    function animate() {
+      if (!isRunning) return;
+
+      balls.forEach((ball, i) => {
+        let { x, y } = ball;
+        let { vx, vy } = velocities[i];
+
+        x += vx;
+        y += vy;
+
+        // Circular boundary collision
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const limit = machineR - R;
+
+        if (dist > limit) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const dot = vx * nx + vy * ny;
+          vx -= 2 * dot * nx;
+          vy -= 2 * dot * ny;
+          x = cx + nx * limit;
+          y = cy + ny * limit;
+        }
+
+        // Ball-ball collision
+        for (let j = i + 1; j < balls.length; j++) {
+          const bx = balls[j].x - x;
+          const by = balls[j].y - y;
+          const d = Math.sqrt(bx * bx + by * by);
+          if (d < R * 2) {
+            const nx = bx / d;
+            const ny = by / d;
+            const p = 2 * ((vx - velocities[j].vx) * nx + (vy - velocities[j].vy) * ny);
+            vx -= p * nx * 0.5;
+            vy -= p * ny * 0.5;
+            velocities[j].vx += p * nx * 0.5;
+            velocities[j].vy += p * ny * 0.5;
+          }
+        }
+
+        // Speed limit
+        const speed = Math.sqrt(vx * vx + vy * vy);
+        if (speed > 6) { vx = vx / speed * 6; vy = vy / speed * 6; }
+        if (speed < 1.5) { vx *= 1.05; vy *= 1.05; }
+
+        ball.x = x;
+        ball.y = y;
+        velocities[i] = { vx, vy };
+        ball.el.style.left = x + 'px';
+        ball.el.style.top = y + 'px';
+      });
+
+      animFrame = requestAnimationFrame(animate);
+    }
+
+    function drawBall() {
+      if (!isRunning || isDrawn) return;
+      isDrawn = true;
+      isRunning = false;
+      cancelAnimationFrame(animFrame);
+
+      document.getElementById('btnDraw').disabled = true;
+
+      // Pick the "special" ball — always ball index 0 (number 1), but displayed randomly
+      const pickedIndex = Math.floor(Math.random() * balls.length);
+      const pickedBall = balls[pickedIndex];
+
+      // Hide all balls with animation
+      balls.forEach((b, i) => {
+        setTimeout(() => {
+          b.el.style.transition = 'opacity 0.4s, transform 0.4s';
+          b.el.style.opacity = '0';
+          b.el.style.transform = 'translate(-50%, -50%) scale(0)';
+        }, i === pickedIndex ? 400 : Math.random() * 300);
+      });
+
+      // Show picked ball
+      setTimeout(() => {
+        const pb = document.getElementById('pickedBall');
+        pb.style.background = `radial-gradient(circle at 35% 35%, ${pickedBall.color[0]}, ${pickedBall.color[1]})`;
+        pb.textContent = pickedBall.el.textContent;
+        pb.style.display = 'flex';
+        document.getElementById('clickHint').style.display = 'block';
+
+        setStep(2, 'done');
+        setStep(3, 'active');
+      }, 700);
+    }
+
+    function revealResult() {
+      document.getElementById('resultOverlay').classList.add('show');
+      spawnConfetti();
+    }
+
+    function closeResult() {
+      document.getElementById('resultOverlay').classList.remove('show');
+      document.getElementById('confettiContainer').innerHTML = '';
+
+      // Reset
+      isRunning = false;
+      isDrawn = false;
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnDraw').disabled = true;
+      document.getElementById('pickedBall').style.display = 'none';
+      document.getElementById('clickHint').style.display = 'none';
+
+      setStep(1, 'active');
+      setStep(2, null);
+      setStep(3, null);
+      init();
+    }
+
+    function setStep(num, state) {
+      const el = document.getElementById('step' + num);
+      el.classList.remove('active', 'done');
+      if (state) el.classList.add(state);
+    }
+
+    function spawnConfetti() {
+      const container = document.getElementById('confettiContainer');
+      const colors = ['#ffd700', '#ff6b35', '#00c864', '#00a0e9', '#e91e63', '#9c27b0'];
+      for (let i = 0; i < 80; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        piece.style.width = (6 + Math.random() * 10) + 'px';
+        piece.style.height = (6 + Math.random() * 10) + 'px';
+        const dur = 2 + Math.random() * 2;
+        piece.style.animation = `fall ${dur}s linear ${Math.random() * 1}s forwards`;
+        container.appendChild(piece);
+      }
+    }
+
+    // Init on load
+    window.addEventListener('load', init);
+    window.addEventListener('resize', () => { if (!isRunning) init(); });
+  </script>
+</body>
+</html>
